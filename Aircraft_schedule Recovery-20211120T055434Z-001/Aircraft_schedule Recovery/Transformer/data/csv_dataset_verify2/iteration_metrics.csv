@@ -1,0 +1,3 @@
+scenario_key,schedule_filename,aircraft,origin,disruption_till,iteration,master_objective,min_reduced_cost,master_time_sec,subproblem_time_sec,total_columns,new_negative_columns
+4Nov__VTAIV__S1,Flight Schedule 4 Nov.xlsx,VTAIV,BOM,726,0,4780800.0,-313500.0,0.4511985778808594,11.985291957855225,100,50
+4Nov__VTAIV__S1,Flight Schedule 4 Nov.xlsx,VTAIV,BOM,726,0,4780800.0,-313500.0,0.5261080265045166,11.931238889694214,100,50

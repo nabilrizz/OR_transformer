@@ -1,0 +1,1 @@
+scenario_key,schedule_filename,aircraft,origin,disruption_till,iteration,master_objective,min_reduced_cost,master_time_sec,subproblem_time_sec,total_columns,new_negative_columns

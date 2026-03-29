@@ -1,0 +1,187 @@
+###############################################################################
+# Simplified Docplex Example for an Aircraft Recovery Model
+###############################################################################
+from docplex.mp.model import Model
+
+def run_aircraft_recovery_example():
+    # -----------------------------
+    # 1) Define Sets and Parameters
+    # -----------------------------
+    
+    # Aircraft set
+    K = ['A1', 'A2']   # e.g., two aircraft: "A1" and "A2"
+    
+    # Flight set (to be covered or possibly canceled)
+    F = ['F1', 'F2', 'F3']  # three flights: "F1", "F2", "F3"
+    
+    # Suppose each flight has a specific cost to cancel
+    beta = {
+        'F1': 3000,   # cost (penalty) to cancel flight F1
+        'F2': 2500,   # cost to cancel flight F2
+        'F3': 4000,   # cost to cancel flight F3
+    }
+    
+    # -----------------------------
+    # (Time-Space) Network Arcs
+    # -----------------------------
+    # In a real model, you'd have arcs like (node_i -> node_j) for each aircraft
+    # capturing time feasibility, ground times, and so forth. Here, we'll pretend
+    # we have enumerated arcs for each aircraft with some associated costs.
+    
+    # Let's define arcs in a dictionary keyed by (aircraft, arc_name).
+    # Each 'arc_name' might represent a flight arc or a ground arc or a repositioning arc, etc.
+    # For simplicity, we store:
+    #   - 'flight' : ID of the flight the arc represents (or None if a ground/reposition arc)
+    #   - 'cost'   : operating cost
+    #   - 'src'    : source node index (within the TSN)
+    #   - 'dst'    : destination node index (within the TSN)
+    
+    # We'll do a small chain of arcs for each aircraft:
+    #   source -> flight F1 -> flight F2 -> flight F3 -> sink
+    #   plus some arcs that skip flights or jump directly to sink, etc.
+    
+    arcs = {
+      # Aircraft A1
+      ('A1', 's->F1'): {'flight': 'F1', 'cost': 500, 'src': 'sA1', 'dst': 'F1'},
+      ('A1', 'F1->F2'): {'flight': 'F2', 'cost': 700, 'src': 'F1', 'dst': 'F2'},
+      ('A1', 'F2->F3'): {'flight': 'F3', 'cost': 800, 'src': 'F2', 'dst': 'F3'},
+      ('A1', 'F1->F3'): {'flight': 'F3', 'cost': 1500, 'src': 'F1', 'dst': 'F3'},  # skip F2
+      ('A1', 'F2->t'):  {'flight': None, 'cost': 100,  'src': 'F2', 'dst': 'tA1'}, # go to sink after F2
+      ('A1', 'F3->t'):  {'flight': None, 'cost': 100,  'src': 'F3', 'dst': 'tA1'},
+      ('A1', 's->t'):   {'flight': None, 'cost': 200,  'src': 'sA1', 'dst': 'tA1'},# no flights at all
+      
+      # Aircraft A2
+      ('A2', 's->F1'): {'flight': 'F1', 'cost': 550, 'src': 'sA2', 'dst': 'F1'},
+      ('A2', 'F1->F2'): {'flight': 'F2', 'cost': 750, 'src': 'F1', 'dst': 'F2'},
+      ('A2', 'F2->F3'): {'flight': 'F3', 'cost': 850, 'src': 'F2', 'dst': 'F3'},
+      ('A2', 'F2->t'):  {'flight': None, 'cost': 120, 'src': 'F2', 'dst': 'tA2'},
+      ('A2', 'F3->t'):  {'flight': None, 'cost': 120, 'src': 'F3', 'dst': 'tA2'},
+      ('A2', 's->t'):   {'flight': None, 'cost': 220, 'src': 'sA2', 'dst': 'tA2'},
+    }
+    
+    # For the flow constraints, we need to know for each node, which arcs go IN and which arcs go OUT:
+    # Let's build dictionaries: in_arcs[node, k], out_arcs[node, k]
+    in_arcs = {}
+    out_arcs = {}
+    
+    # Collect nodes from arcs
+    # Example node naming: 'sA1' is source for aircraft A1, 'tA1' is sink for A1, 'F1' might be a flight node.
+    for (k,a), arc_data in arcs.items():
+        src = arc_data['src']
+        dst = arc_data['dst']
+        # Record in out_arcs
+        out_arcs.setdefault((src, k), []).append((k,a))
+        # Record in in_arcs
+        in_arcs.setdefault((dst, k), []).append((k,a))
+    
+    # ------------------------------------------------------
+    # 2) Build the Model
+    # ------------------------------------------------------
+    model = Model(name="Aircraft_Recovery_Simplified")
+    
+    # ------------------------------------------------------
+    # 3) Define the Decision Variables
+    # ------------------------------------------------------
+    
+    # x^k_e = 1 if arc e is chosen by aircraft k, 0 otherwise
+    x = {}
+    for (k, a) in arcs:
+        x[k, a] = model.binary_var(name=f"x_{k}_{a}")
+    
+    # y_f = 1 if flight f is canceled, 0 otherwise
+    y = {}
+    for f in F:
+        y[f] = model.binary_var(name=f"y_cancel_{f}")
+    
+    # ------------------------------------------------------
+    # 4) Objective Function
+    # ------------------------------------------------------
+    # Minimize sum of arc costs + cancellation penalties
+    # sum_{k,a} alpha^k_e * x_{k,a} + sum_f beta_f * y_f
+    
+    obj_expr = model.sum(arcs[(k,a)]['cost'] * x[k,a] for (k,a) in arcs) \
+               + model.sum(beta[f] * y[f] for f in F)
+    
+    model.minimize(obj_expr)
+    
+    # ------------------------------------------------------
+    # 5) Constraints
+    # ------------------------------------------------------
+    #
+    # (A) Flow Constraints: Each aircraft must form one continuous path
+    #     from its source node to its sink node. 
+    #     For every node n (except source/sink), in-flow = out-flow.
+    #
+    # We treat each aircraft separately. We'll look at all relevant nodes
+    # (including flight nodes) for each k, ensuring flow conservation.
+    
+    # Identify the source/sink for each aircraft from the arcs dictionary:
+    # e.g., 'sA1' or 'tA1', 'sA2' or 'tA2'
+    # For generic node n, define in_flow - out_flow = 0, except:
+    #   source node: out_flow - in_flow = 1
+    #   sink node  : in_flow - out_flow = 1
+    
+    # Let's gather the set of all nodes for each aircraft
+    nodes_by_k = {}
+    for (k,a), data in arcs.items():
+        nodes_by_k.setdefault(k, set()).add(data['src'])
+        nodes_by_k[k].add(data['dst'])
+    
+    # Flow constraints
+    for k in K:
+        for n in nodes_by_k[k]:
+            # sum of x on in-arcs - sum of x on out-arcs = flowBalance
+            # flowBalance = 1 if n == sink, -1 if n == source, else 0
+            if n.startswith('s'):   # source for that aircraft
+                flow_balance = -1
+            elif n.startswith('t'): # sink for that aircraft
+                flow_balance = 1
+            else:
+                flow_balance = 0
+            
+            in_sum = model.sum(x[k,a] for (k2,a) in in_arcs.get((n,k), []) if k2 == k)
+            out_sum = model.sum(x[k,a] for (k2,a) in out_arcs.get((n,k), []) if k2 == k)
+            
+            model.add_constraint(in_sum - out_sum == flow_balance,
+                                 ctname=f"flow_{k}_{n}")
+    
+    # (B) Flight Coverage Constraints: For each flight f,
+    #   sum_{k, arcs covering f} x_{k, a} + y_f = 1
+    #
+    #   i.e. either we pick exactly one arc that operates flight f
+    #   OR we cancel flight f (y_f = 1).
+    
+    for f in F:
+        arcs_that_fly_f = [(k,a) for (k,a) in arcs if arcs[(k,a)]['flight'] == f]
+        model.add_constraint(
+            model.sum(x[k,a] for (k,a) in arcs_that_fly_f) + y[f] == 1,
+            ctname=f"flight_cover_{f}"
+        )
+    
+    # (C) [Optional] Additional resource/maintenance constraints
+    # For a real model, you'd add constraints to limit flight hours, 
+    # cycles, or ensure that certain maintenance arcs are used, etc.
+    # We'll omit them in this simple example.
+    
+    # ------------------------------------------------------
+    # 6) Solve the Model
+    # ------------------------------------------------------
+    solution = model.solve(log_output=True)
+    
+    if solution:
+        print("Optimal solution found with objective value:", solution.objective_value)
+        print("\nSelected arcs (x_{k,a} = 1):")
+        for (k,a), var in x.items():
+            if var.solution_value > 0.5:
+                print(f"  Aircraft={k}, Arc={a}, cost={arcs[(k,a)]['cost']}")
+        
+        print("\nCanceled flights (y_f = 1):")
+        for f in F:
+            if y[f].solution_value > 0.5:
+                print(f"  Flight={f}, cancellation cost={beta[f]}")
+    else:
+        print("No feasible solution found.")
+
+# Run the simplified example
+if __name__ == "__main__":
+    run_aircraft_recovery_example()

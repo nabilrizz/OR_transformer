@@ -1,0 +1,153 @@
+\documentclass[11pt]{article}
+
+\usepackage[a4paper,landscape,margin=0.45in]{geometry}
+\usepackage{graphicx}
+\usepackage{tikz}
+\usetikzlibrary{arrows.meta,positioning,shapes.geometric,calc}
+\pagestyle{empty}
+
+\begin{document}
+
+\begin{center}
+\resizebox{!}{0.92\textheight}{%
+\begin{tikzpicture}[
+    font=\small,
+    node distance=6mm and 10mm,
+    >=Latex,
+    flow/.style={draw, -{Latex[length=2.3mm]}, thick},
+    block/.style={
+        rectangle,
+        rounded corners=2mm,
+        draw=black,
+        thick,
+        align=center,
+        text width=7.0cm,
+        minimum height=1.2cm,
+        fill=black!3
+    },
+    wideblock/.style={
+        rectangle,
+        rounded corners=2mm,
+        draw=black,
+        thick,
+        align=center,
+        text width=8.5cm,
+        minimum height=1.25cm,
+        fill=black!3
+    },
+    decision/.style={
+        diamond,
+        aspect=2.2,
+        draw=black,
+        thick,
+        align=center,
+        inner sep=1.5pt,
+        text width=4.8cm,
+        fill=black!6
+    },
+    titlebox/.style={
+        rectangle,
+        rounded corners=2mm,
+        draw=black,
+        thick,
+        align=center,
+        text width=10.0cm,
+        minimum height=1.25cm,
+        fill=black!10,
+        font=\bfseries\small
+    },
+    note/.style={
+        rectangle,
+        rounded corners=1.5mm,
+        draw=black,
+        dashed,
+        align=center,
+        text width=11.8cm,
+        inner sep=4pt,
+        fill=white,
+        font=\scriptsize
+    },
+    sidenote/.style={
+        rectangle,
+        rounded corners=1.5mm,
+        draw=black,
+        dashed,
+        align=left,
+        text width=7.4cm,
+        inner sep=4pt,
+        fill=white,
+        font=\scriptsize
+    }
+]
+
+\node[titlebox] (rq) {Research Question\\Can learning-guided column generation improve OCC aircraft recovery under tight time limits without sacrificing exactness when fully converged?};
+
+\node[block, below=8mm of rq] (s1) {1. OCC Disruption Trigger\\Aircraft unavailability, maintenance, airport NOTAM, closure, delay propagation};
+
+\node[block, below=6mm of s1] (s2) {2. Exact OR Problem Build\\Build ASRP instance: flights, aircraft, airports, constraints, penalties, disruption scenario};
+
+\node[block, below=6mm of s2] (s3) {3. Baseline Exact CG Engine\\Restricted master problem (RMP) + pricing subproblem\\Generate LOFs / columns exactly};
+
+\node[wideblock, below=6mm of s3] (s4) {4. Trajectory Logging\\For every CG iteration record: duals, reduced costs, timings, column counts, objective, flight/aircraft/airport state, current LOF pool state};
+
+\node[block, below=6mm of s4] (s5) {5. ML Dataset Construction\\Group by scenario / aircraft / day, avoid leakage, create train/validation/test splits};
+
+\node[wideblock, below=6mm of s5] (s6) {6. OR-State Representation\\Encode current optimization state using flight tokens, aircraft tokens, airport tokens, and LOF / column-pool tokens};
+
+\node[wideblock, below=6mm of s6] (s7) {7. Transformer Guidance Module\\Transformer encoder over typed flight, aircraft, airport, and LOF tokens\\Predict: dual stabilization target / trust center, uncertainty score, and optional reduced-cost / column-quality signal};
+
+\node[block, below=6mm of s7] (s8) {8. Solver Guidance Decision\\Is confidence high enough to trust ML?};
+
+\node[block, below left=9mm and 13mm of s8] (s9a) {9A. Apply Learned Guidance\\Use predicted stabilization center / warm-start signal in the next RMP solve};
+
+\node[block, below right=9mm and 13mm of s8] (s9b) {9B. Safe Fallback\\Use previous-dual warm start or classical dual stabilization};
+
+\coordinate (mid9) at ($(s9a.south)!0.5!(s9b.south)$);
+\node[wideblock] (s10) at ($(mid9)+(0,-1.6cm)$) {10. Guided CG Iteration\\Solve RMP $\rightarrow$ get exact duals $\rightarrow$ solve pricing $\rightarrow$ add columns $\rightarrow$ update current LOF pool};
+
+\node[block, below=6mm of s10] (s11) {11. Converged?\\No negative reduced-cost column or time/iteration budget reached};
+
+\node[wideblock, below=10mm of s11] (s12) {12. Evaluation Layer\\Exact mode: same final optimum? Faster runtime / fewer CG iterations?\\Time-budget mode: better incumbent within 2/5/10/15 minutes?\\Generalization: unseen scenarios and unseen days};
+
+\node[block, below=6mm of s12] (s13) {13. Managerial Insights\\When ML helps most, when fallback is needed, value under OCC time pressure, deployment guidance for airlines};
+
+\node[sidenote, right=10mm of s7] (n0) {\textbf{Why transformer here?}\\
+\textbf{Where used:} Step 7 to encode the current RMP state; Step 9A to guide the next RMP solve.\\
+\textbf{What it predicts:} a dual-stabilization center / trust target, an uncertainty score, and optionally a reduced-cost or column-quality signal.\\
+\textbf{Why not only MLP?} MLP ignores cross-entity interactions and variable-size structure.\\
+\textbf{Why not only GNN?} GNN requires hand-crafted graph design and often emphasizes local message passing.\\
+\textbf{Why not only set models?} Set models are permutation-invariant but weaker for typed cross-attention and temporal network interactions.\\
+\textbf{Why transformer?} It handles variable-size typed tokens and long-range flight-aircraft-airport-LOF dependencies with explicit attention.};
+
+\node[note, below=8mm of s13] (n1) {\textbf{Methodological discipline and top-tier journal emphasis:}\\
+Under full convergence, an exact CG method should match the final optimum. The main gains should therefore appear in runtime, CG effort, and time-budgeted decision quality. Evaluation should use fair baselines, leakage-free splits, exactness preservation, uncertainty-aware fallback, external validity, and actionable managerial insights.};
+
+\draw[flow] (rq) -- (s1);
+\draw[flow] (s1) -- (s2);
+\draw[flow] (s2) -- (s3);
+\draw[flow] (s3) -- (s4);
+\draw[flow] (s4) -- (s5);
+\draw[flow] (s5) -- (s6);
+\draw[flow] (s6) -- (s7);
+\draw[flow] (s7) -- (s8);
+\draw[flow, dashed] (s7.east) -- (n0.west);
+
+\draw[flow] (s8) -- node[left, font=\scriptsize] {yes} (s9a);
+\draw[flow] (s8) -- node[right, font=\scriptsize] {no} (s9b);
+
+\draw[flow] (s9a.south) |- (s10.west);
+\draw[flow] (s9b.south) |- (s10.east);
+
+\draw[flow] (s10) -- (s11);
+\draw[flow] (s11) -- node[left, font=\scriptsize] {yes} (s12);
+\draw[flow] (s12) -- (s13);
+\draw[flow] (s13) -- (n1);
+
+\coordinate (loopleft) at ($(s6.west)+(-1.6cm,0)$);
+\draw[flow] (s11.west) -- ++(-0.9cm,0) node[above, font=\scriptsize, pos=0.25] {no} |- (loopleft) |- (s6.west);
+
+\end{tikzpicture}%
+}
+\end{center}
+
+\end{document}

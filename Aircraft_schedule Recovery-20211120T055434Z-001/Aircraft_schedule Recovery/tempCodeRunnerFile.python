@@ -1,0 +1,142 @@
+from graphviz import Digraph
+import os
+
+def create_schedule_recovery_diagram(output_filename='schedule_recovery_methods', format='png'):
+    # Create a new directed graph
+    dot = Digraph(comment='Aircraft Schedule Recovery Methods')
+    
+    # Graph attributes
+    dot.attr(rankdir='TB', splines='ortho')
+    dot.attr('node', shape='box', style='rounded,filled', 
+            fillcolor='white', fontname='Arial', margin='0.3,0.1')
+    dot.attr('edge', fontname='Arial')
+    
+    # Main categories
+    dot.node('A', 'Aircraft Schedule Recovery Methods\n', 
+            fontsize='16', fontweight='bold')
+    
+    # First level categories
+    categories = {
+        'B': 'Optimization Approaches',
+        'C': 'Machine Learning Approaches',
+        'D': 'Constraint Satisfaction Problems'
+    }
+    
+    for key, label in categories.items():
+        dot.node(key, label, fontsize='14')
+        dot.edge('A', key)
+    
+    # Optimization approaches
+    opt_methods = {
+        'B1': 'Mathematical Programming',
+        'B2': 'Heuristics',
+        'B3': 'Meta-heuristics'
+    }
+    
+    for key, label in opt_methods.items():
+        dot.node(key, label)
+        dot.edge('B', key)
+    
+    # Mathematical Programming details
+    math_prog = {
+        'B1a': 'Integer Programming\n(Teodorović & Guberinić, 1984)',
+        'B1b': 'Mixed Integer Programming\n(Thengvall et al., 2001)',
+        'B1c': 'Linear Programming\n(Yan & Yang, 1996)'
+    }
+    
+    for key, label in math_prog.items():
+        dot.node(key, label)
+        dot.edge('B1', key)
+    
+    # Heuristics details
+    heuristics = {
+        'B2a': 'Greedy Algorithms\n(Argüello et al., 1997)',
+        'B2b': 'Local Search\n(Løve et al., 2005)'
+    }
+    
+    for key, label in heuristics.items():
+        dot.node(key, label)
+        dot.edge('B2', key)
+    
+    # Meta-heuristics details
+    meta_heuristics = {
+        'B3a': 'Genetic Algorithms\n(Liu et al., 2008)',
+        'B3b': 'Simulated Annealing\n(Andersson & Värbrand, 2004)',
+        'B3c': 'Tabu Search\n(Yu et al., 2003)'
+    }
+    
+    for key, label in meta_heuristics.items():
+        dot.node(key, label)
+        dot.edge('B3', key)
+    
+    # Machine Learning approaches
+    ml_methods = {
+        'C1': 'Supervised Learning',
+        'C2': 'Reinforcement Learning\n(Wu et al., 2020)',
+        'C3': 'Deep Learning'
+    }
+    
+    for key, label in ml_methods.items():
+        dot.node(key, label)
+        dot.edge('C', key)
+    
+    # Supervised Learning details
+    supervised = {
+        'C1a': 'Decision Trees\n(Kohl et al., 2007)',
+        'C1b': 'Random Forests\n(Cheng et al., 2019)',
+        'C1c': 'SVM\n(Santos et al., 2017)'
+    }
+    
+    for key, label in supervised.items():
+        dot.node(key, label)
+        dot.edge('C1', key)
+    
+    # Deep Learning details
+    deep_learning = {
+        'C3a': 'Neural Networks\n(Diao et al., 2020)',
+        'C3b': 'Deep Q-Learning\n(Zhang et al., 2020)'
+    }
+    
+    for key, label in deep_learning.items():
+        dot.node(key, label)
+        dot.edge('C3', key)
+    
+    # Constraint Satisfaction details
+    csp = {
+        'D1': 'Backtracking\n(El Moudani & Mora-Camino, 2000)',
+        'D2': 'Forward Checking\n(Cao & Kanafani, 1997)',
+        'D3': 'Arc Consistency\n(Rosenberger et al., 2003)'
+    }
+    
+    for key, label in csp.items():
+        dot.node(key, label)
+        dot.edge('D', key)
+    
+    # Save the diagram
+    try:
+        dot.render(output_filename, format=format, cleanup=True)
+        print(f"Diagram saved successfully as {output_filename}.{format}")
+    except Exception as e:
+        print(f"Error saving diagram: {e}")
+    
+    return dot
+
+def main():
+    # Ensure output directory exists
+    if not os.path.exists('output'):
+        os.makedirs('output')
+    
+    # Create and save the diagram in different formats
+    output_path = os.path.join('output', 'schedule_recovery_methods')
+    
+    # Generate PNG for general use
+    create_schedule_recovery_diagram(output_path, 'png')
+    
+    # Generate PDF for high-quality print
+    create_schedule_recovery_diagram(output_path, 'pdf')
+    
+    # Generate SVG for web use
+    create_schedule_recovery_diagram(output_path, 'svg')
+
+if __name__ == "__main__":
+    main()

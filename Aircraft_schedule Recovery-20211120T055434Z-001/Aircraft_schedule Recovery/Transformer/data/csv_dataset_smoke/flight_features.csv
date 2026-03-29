@@ -1,0 +1,1 @@
+scenario_key,schedule_filename,iteration,flight_id,aircraft,origin,destination,dep_min,arr_min,duration_min,is_disrupted_aircraft,covered_in_current_columns
